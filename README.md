@@ -53,3 +53,58 @@ npm start    # жишээ гаралт харах
 ## CI
 
 `.github/workflows/ci.yml`-д `npm test` алхам аль хэдийн байгаа тул Jest тестүүд push/PR бүрт автоматаар ажиллана.
+
+---
+
+# Лаборатори 11 — Статик шинжилгээ, эмзэг байдал илрүүлэх
+
+## Алхам 6. `npm audit` үр дүнг ангилах
+
+### Ерөнхий дүн
+
+| Түвшин | Тоо | Тайлбар |
+|--------|-----|---------|
+| 🔴 Critical | 0 | — |
+| 🟠 High | 0 | — |
+| 🟡 Medium (npm: *moderate*) | 18 | `glob`, `minimatch` болон тэдгээрээс хамаарсан Jest-ийн багцууд |
+| 🟢 Low | 0 | — |
+| **Нийт** | **18** | Бүгд **devDependencies** (Jest) дотор |
+
+> `npm audit --omit=dev` → **found 0 vulnerabilities**. Production хамаарал (`dependencies`) байхгүй тул бүтээгдэхүүнд очих кодонд эмзэг сан алга.
+
+### Үндсэн эмзэг сангууд (root cause)
+
+18-аас зөвхөн **2 сан** өөрөө эмзэг, үлдсэн 16 нь эдгээрээс хамаардаг учраас л жагсаалтад орсон.
+
+| Сан | Суусан хувилбар | Хаанаас орж ирсэн | Advisory | Түвшин | Засагдсан хувилбар |
+|-----|-----------------|-------------------|----------|--------|--------------------|
+| `glob` | 13.0.7 | `jest` → `@jest/reporters`, `jest-config`, `jest-runtime` | [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c) — `ignore` pattern-д `braceExpandMax` хязгаар үйлчлэхгүй<br>[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) — замд `{}` байвал абсолют `ignore` pattern алгасагдана | Medium | ≥ 14.0.6 |
+| `glob` | 10.5.0 | `jest` → `@jest/transform` → `babel-plugin-istanbul` → `test-exclude` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) — AbortSignal timeout-ийн дараа файлын систем үргэлжлүүлэн гүйлгэнэ<br>[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) | Medium | ≥ 14.0.6 |
+| `minimatch` | 10.2.6, 9.0.9 | `glob` болон `test-exclude`-ээр дамжиж | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) — globparts өсгөлтөөр DoS<br>[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) — `minimatch.escape()` буруу үр дүн (CVSS 5.4) | Medium | ≥ 11.0.8 |
+
+> ESLint-ийн ашигладаг `minimatch@11.0.10` нь засагдсан хувилбар тул эмзэг биш.
+
+### Хамааралтайгаар нэрвэгдсэн сангууд (16)
+
+`jest` (шууд devDependency), `jest-cli`, `@jest/core`, `@jest/reporters`, `@jest/transform`, `@jest/expect`, `@jest/globals`, `babel-jest`, `babel-plugin-istanbul`, `test-exclude`, `jest-circus`, `jest-config`, `jest-runner`, `jest-runtime`, `jest-snapshot`, `jest-resolve-dependencies` — бүгд Medium. Эдгээр нь өөрсдөө алдаагүй, зөвхөн эмзэг `glob`/`minimatch`-ийг татаж оруулдаг.
+
+### Аль санг шинэчлэх шаардлагатай вэ?
+
+| Сан | Шинэчлэх үү? | Шалтгаан |
+|-----|--------------|----------|
+| `glob`, `minimatch` | **Тийм** (Medium, яаралтай биш) | Жинхэнэ эмзэг код эндээ байна. Гэхдээ шууд хамаарал биш тул зөвхөн `jest`-ээр дамжуулан шинэчлэгдэнэ. |
+| `jest` | **Тийм** — засвартай хувилбар гармагц | Эмзэг сангуудыг оруулж ирдэг цорын ганц шууд хамаарал. Одоогийн хамгийн сүүлийн хувилбар `30.5.2` нь өөрөө нэрвэгдсэн хүрээнд (`>=30.5.0`) байгаа тул шинэчлэх засвартай хувилбар хараахан алга. |
+
+**Яагаад одоо яаралтай биш вэ:**
+
+- Critical/High түвшний эмзэг байдал **байхгүй**.
+- Бүгд зөвхөн тест ажиллуулах хэрэгсэл (devDependency) — production-д суулгагдахгүй.
+- Эмзэг байдлууд нь халдагчийн удирдсан glob pattern / замаас хамаардаг. Манай төсөлд pattern-ууд нь зөвхөн өөрсдийн Jest тохиргоо, төслийн файлуудаас ирдэг, гаднаас оролт авдаггүй.
+
+**`npm audit fix --force` ашиглаагүй шалтгаан:** энэ команд `jest`-ийг `30.5.2` → `30.4.2` руу **буулгана** (npm үүнийг breaking change гэж тэмдэглэсэн). Хуучин хувилбар руу буух нь шинэ засваруудыг алдагдуулах эрсдэлтэй тул Medium түвшний, зөвхөн dev орчинд нөлөөлөх асуудлын хувьд зөвтгөгдөхгүй.
+
+**Засах төлөвлөгөө:**
+
+1. Jest-ийн засвартай хувилбар (`glob ≥ 14.0.6`, `minimatch ≥ 11.0.8` ашигладаг) гармагц `npm install --save-dev jest@latest` хийнэ.
+2. Түүнийг хүлээх хугацаанд GitHub Dependabot-ийг асааж, шинэ хувилбар гарахад автоматаар PR үүсгүүлнэ.
+3. Шинэчилсний дараа `npm audit` дахин ажиллуулж 0 болсныг шалгаж, `npm test` бүгд ногоон эсэхийг баталгаажуулна.

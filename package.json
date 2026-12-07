@@ -20,6 +20,9 @@
   },
   "homepage": "https://github.com/TemuujinMUST/f.csa316-lab-07#readme",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "jest": "^30.5.2"
   }
 }
