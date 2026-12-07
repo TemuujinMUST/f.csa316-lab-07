@@ -5,7 +5,7 @@
   "main": "src/calculator.js",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test"
+    "test": "jest --verbose"
   },
   "repository": {
     "type": "git",
@@ -18,5 +18,8 @@
   "bugs": {
     "url": "https://github.com/TemuujinMUST/f.csa316-lab-07/issues"
   },
-  "homepage": "https://github.com/TemuujinMUST/f.csa316-lab-07#readme"
+  "homepage": "https://github.com/TemuujinMUST/f.csa316-lab-07#readme",
+  "devDependencies": {
+    "jest": "^30.5.2"
+  }
 }
