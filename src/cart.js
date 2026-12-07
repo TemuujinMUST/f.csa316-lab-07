@@ -22,8 +22,7 @@ async function calculateTotal(items, couponCode) {
   let total = subtotal;
   if (couponCode) {
     const rate = await discountService.getDiscountRate(couponCode);
-    // total = subtotal * (1 - rate);
-    total = subtotal * rate;
+    total = subtotal * (1 - rate);
   }
 
   return Math.round(total * 100) / 100;
